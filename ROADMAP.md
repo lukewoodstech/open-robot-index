@@ -51,27 +51,20 @@ public table, keep every fact sourced and dated.
    > A logo lifted from anywhere else would breach the images non-negotiable. Needs a
    > human: allowlist those domains for the routine, or drop in the logo files by hand
    > with their `logo_source`.
-4. **Real focus in the review queue.** `/admin/review` moves a cursor with J/K, but
-   it only repaints a border — `document.activeElement` never moves, so a keyboard
-   or screen-reader user cannot tell which proposal A/R will act on. Make the
-   selected card actually take focus, keep the accent border, and label it so the
-   move is announced. Acceptance: J/K moves `document.activeElement` to the
-   selected card, A/R still act on it, and Tab from a card reaches its own
-   Approve/Reject before the next card's.
-5. **Say when a compare slug is unknown.** `/compare?a=nope&b=so-101` silently drops
+4. **Say when a compare slug is unknown.** `/compare?a=nope&b=so-101` silently drops
    the bad slug and falls through to "Pick at least two robots", which blames the
    reader for a bad link. Name the slug that did not resolve and offer the picker.
    Acceptance: an unknown slug renders a message naming it; a valid pair is
    unaffected; the canonical still collapses argument order.
 
-6. **OG cards for company pages.** `/companies/[slug]` unfurls as the generic site card,
+5. **OG cards for company pages.** `/companies/[slug]` unfurls as the generic site card,
    so a link to a maker says nothing about what they sell. Draw a card in the same Geist
    on graphite: the company name, how many robots of theirs are in the index, their SDK
    mix in the three state colours, and the cheapest entry price across them. Acceptance:
    every company prerenders a 1200x630 PNG; a one-robot company and a many-robot company
    both render; the site default is unchanged.
 
-7. **An OG card for a comparison.** `/compare?a=&b=` is the page most likely to be pasted
+6. **An OG card for a comparison.** `/compare?a=&b=` is the page most likely to be pasted
    into a chat, and today it unfurls as the generic site card, so the link does not say
    which robots are being compared. Note before starting: a file-based `opengraph-image`
    is handed `params` only, never `searchParams`, so this needs a route handler that takes
@@ -80,7 +73,7 @@ public table, keep every fact sourced and dated.
    and entry price; no slugs or only bad slugs falls back to the site card; swapping
    argument order produces the same image URL, as the canonical already does.
 
-8. **Age the facts on company pages.** The freshness pass reached the index and the robot
+7. **Age the facts on company pages.** The freshness pass reached the index and the robot
    pages, but `/companies/[slug]` still lists its robots with a bare date, so a maker whose
    whole range is four months stale reads exactly like one checked last week. Carry the
    same `freshness()` age and stale mark onto each row there, and say in the page's
@@ -88,7 +81,54 @@ public table, keep every fact sourced and dated.
    its own `data-checked` and renders an age in words; a Playwright spec derives the
    expected stale marks from those dates rather than hard-coding a company.
 
+8. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
+   row expand, and the review-queue approve. Only the first exists. The markup already
+   carries an `approve-btn` class with no rule behind it, and the decided card is given
+   `opacity-60` under `transition-colors`, which does not animate opacity — so approving
+   a proposal is an instant jump. Make the approve land as one movement: the button's
+   acknowledgement and the card settling to its decided state. Acceptance: approving
+   animates once and nothing else on the page moves; `prefers-reduced-motion: reduce`
+   turns it off entirely; no new colour; a Playwright spec drives it on
+   `/e2e/review-queue` and asserts both the transition and the reduced-motion case.
+
+9. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
+   route but is written for one: `/about`, `/compare` and `/news` all fail with "Could
+   not load robots." and a raw `error.message`, which is a digest in production and so
+   tells the reader nothing. An error state is supposed to say what to do next.
+   Acceptance: the heading names the subject of the route it caught, the body gives one
+   concrete next step, the raw message is shown only when it is not a production digest,
+   and a `not-found` for a company or a digest week reads as its own thing rather than
+   "No robot here."
+
+10. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
+    but `/compare` was only ever checked with two columns; with three it is a grid of
+    three data columns plus a label column on a 380px screen. Acceptance: no horizontal
+    page scroll at 380px with three robots, every value stays tied to its field name
+    when the columns stack, the SDK badges keep their meaning, and a Playwright spec
+    asserts it at 380px for both the two- and three-robot cases.
+
 ## Done
+- Real focus in the review queue: J/K used to repaint a border and nothing else —
+  `document.activeElement` stayed on the body — so a keyboard or screen-reader user
+  could move the cursor five cards down and still not know which proposal A would
+  approve. Each card is now the focus stop itself, on a roving tabindex, so the queue
+  costs one Tab rather than twenty-three and Tab out of a card walks its own Approve,
+  Reject and evidence links before reaching the next card. The accent border stays and
+  now sits under a real focus ring. The card's accessible name carries its seat in the
+  queue ("Proposal 2 of 4: …") and, once decided, the decision — and because approving
+  replaces the two buttons with a word, focus is put back on the card rather than
+  dropped to the top of the document, which is also how the outcome gets announced.
+  Focus is taken only on a keystroke, never on mount, so page load still lands on the
+  skip link. Fixed on the way: the key handler read Cmd/Ctrl+R as "reject", so the
+  browser reload shortcut threw away a proposal on the way out; any modifier now
+  disqualifies the stroke, and SELECT and contenteditable join INPUT and TEXTAREA as
+  places where a letter is text. The keyboard model moved to a pure `src/lib/review-cursor.ts`.
+  Twelve specs: five on the pure decision, seven in a browser against a new
+  `/e2e/review-queue` harness — the same component on four literal proposals, served
+  only when `E2E_FIXTURES=1`, a 404 everywhere else — which is the first time anything
+  about the queue could be driven in CI at all. `src/lib/proposals.ts` and the
+  auto-approval policy are untouched (#PRNUM).
+
 - Filtering the index is audible now, not only visible: the "N of M" counter is a
   polite live region carrying its own noun ("9 of 23 robots shown"), so a chip or a
   select says what it did instead of repainting the table in silence. The Clear button
