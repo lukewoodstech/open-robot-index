@@ -127,7 +127,7 @@ public table, keep every fact sourced and dated.
   `/e2e/review-queue` harness — the same component on four literal proposals, served
   only when `E2E_FIXTURES=1`, a 404 everywhere else — which is the first time anything
   about the queue could be driven in CI at all. `src/lib/proposals.ts` and the
-  auto-approval policy are untouched (#PRNUM).
+  auto-approval policy are untouched (#15).
 
 - Filtering the index is audible now, not only visible: the "N of M" counter is a
   polite live region carrying its own noun ("9 of 23 robots shown"), so a chip or a
@@ -143,7 +143,7 @@ public table, keep every fact sourced and dated.
   exactly what the server said. Four specs, with the zero-row combination derived by
   walking the chips and ceilings rather than hard-coded, so a cheaper robot in the seed
   changes which pair empties the table, not whether the test runs. No visual change and
-  no new colour (#PRNUM).
+  no new colour (#14).
 
 - Review-queue health: `/admin/review` opens with the three facts a count alone cannot
   give — how many proposals are pending, how long the oldest has waited, and what kinds
