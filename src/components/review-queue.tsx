@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { approve, reject } from "@/app/admin/review/actions";
 import type { FieldUpdatePayload, NewRobotPayload, NewsItemPayload, Proposal, TierUpdatePayload } from "@/lib/proposals";
+import { cardDomId, cardLabel, moveCursor, queueCommand } from "@/lib/review-cursor";
 
 type Outcome = { state: "approved" | "rejected" | "error"; message?: string };
 
@@ -10,33 +11,61 @@ export function ReviewQueue({ proposals, readOnly }: { proposals: Proposal[]; re
   const [cursor, setCursor] = useState(0);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [pending, start] = useTransition();
+  /**
+   * Set when the cursor moved because of a keystroke, so the focus effect below
+   * fires then and only then. Without it, the effect would run on mount and
+   * drag focus off the skip link into the first card on every page load.
+   */
+  const movedByKey = useRef(false);
 
-  const act = (kind: "approve" | "reject", id: string) => {
-    if (readOnly || outcomes[id]?.state === "approved" || outcomes[id]?.state === "rejected") return;
-    start(async () => {
-      const r = kind === "approve" ? await approve(id) : await reject(id);
-      setOutcomes((o) => ({ ...o, [id]: r.ok ? { state: kind === "approve" ? "approved" : "rejected" } : { state: "error", message: r.error } }));
-    });
-  };
+  /** Move focus to a card, and let the browser scroll it the smallest distance. */
+  const focusCard = useCallback((id: string) => {
+    const el = document.getElementById(cardDomId(id));
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
+  }, []);
+
+  const act = useCallback(
+    (kind: "approve" | "reject", id: string) => {
+      if (readOnly || outcomes[id]?.state === "approved" || outcomes[id]?.state === "rejected") return;
+      // Approving replaces the two buttons with a word, so focus sitting on one
+      // of them would be dropped to the top of the document. Note where it was
+      // and put it back on the card, which also announces the new outcome: it
+      // is part of the card's accessible name.
+      const card = document.getElementById(cardDomId(id));
+      const hadFocus = Boolean(card && card.contains(document.activeElement));
+      start(async () => {
+        const r = kind === "approve" ? await approve(id) : await reject(id);
+        setOutcomes((o) => ({ ...o, [id]: r.ok ? { state: kind === "approve" ? "approved" : "rejected" } : { state: "error", message: r.error } }));
+        if (hadFocus) focusCard(id);
+      });
+    },
+    [focusCard, outcomes, readOnly, start],
+  );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "TEXTAREA") return;
-      if (e.key === "j" || e.key === "J") setCursor((c) => Math.min(c + 1, proposals.length - 1));
-      if (e.key === "k" || e.key === "K") setCursor((c) => Math.max(c - 1, 0));
+      const command = queueCommand(e, e.target as HTMLElement | null);
+      if (!command) return;
+      if (command === "down" || command === "up") {
+        movedByKey.current = true;
+        setCursor((c) => moveCursor(command, c, proposals.length));
+        return;
+      }
       const p = proposals[cursor];
       if (!p) return;
-      if (e.key === "a" || e.key === "A") act("approve", p.id);
-      if (e.key === "r" || e.key === "R") act("reject", p.id);
+      act(command, p.id);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cursor, proposals, readOnly, outcomes]);
+  }, [act, cursor, proposals]);
 
   useEffect(() => {
-    document.getElementById(`proposal-${proposals[cursor]?.id}`)?.scrollIntoView({ block: "nearest" });
-  }, [cursor, proposals]);
+    if (!movedByKey.current) return;
+    movedByKey.current = false;
+    const id = proposals[cursor]?.id;
+    if (id) focusCard(id);
+  }, [cursor, focusCard, proposals]);
 
   if (proposals.length === 0) {
     return (
@@ -51,62 +80,72 @@ export function ReviewQueue({ proposals, readOnly }: { proposals: Proposal[]; re
     <ol className="space-y-4">
       {proposals.map((p, i) => {
         const o = outcomes[p.id];
-        const focused = i === cursor;
+        const selected = i === cursor;
+        const title = p.summary ?? describe(p);
+        const decided = o?.state === "approved" || o?.state === "rejected" ? o.state : null;
         return (
-          <li
-            id={`proposal-${p.id}`}
-            key={p.id}
-            onClick={() => setCursor(i)}
-            className={`rounded-lg border bg-panel p-4 transition-colors ${focused ? "border-accent" : "border-line"} ${
-              o?.state === "approved" ? "opacity-60" : ""
-            }`}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="text-xs text-muted">
-                  {p.kind.replace("_", " ")} · {p.agent ?? "unknown agent"} · {new Date(p.created_at).toLocaleString()}
+          <li key={p.id}>
+            {/* The card itself is the focus stop. A roving tabindex keeps the
+                queue one Tab stop rather than twenty-three, and the selected
+                card is the one that holds it, so Tab out of a card reaches its
+                own Approve and Reject before anything in the next card. */}
+            <article
+              id={cardDomId(p.id)}
+              tabIndex={selected ? 0 : -1}
+              aria-label={cardLabel({ index: i, total: proposals.length, title, decided })}
+              onFocus={() => setCursor(i)}
+              onClick={() => setCursor(i)}
+              className={`rounded-lg border bg-panel p-4 transition-colors ${selected ? "border-accent" : "border-line"} ${
+                o?.state === "approved" ? "opacity-60" : ""
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs text-muted">
+                    {p.kind.replace("_", " ")} · {p.agent ?? "unknown agent"} · {new Date(p.created_at).toLocaleString()}
+                  </div>
+                  <h2 className="mt-0.5 font-medium">{title}</h2>
                 </div>
-                <h2 className="mt-0.5 font-medium">{p.summary ?? describe(p)}</h2>
+                {!readOnly && (
+                  <div className="flex items-center gap-2 text-sm">
+                    {o?.state === "approved" && <span className="text-sdk-full">Approved</span>}
+                    {o?.state === "rejected" && <span className="text-muted">Rejected</span>}
+                    {o?.state === "error" && <span className="text-sdk-none">{o.message}</span>}
+                    {!o && (
+                      <>
+                        <button
+                          disabled={pending}
+                          onClick={(e) => { e.stopPropagation(); act("approve", p.id); }}
+                          className="tap rounded-md bg-sdk-full/15 border border-sdk-full/40 text-sdk-full px-3 py-1 hover:bg-sdk-full/25 approve-btn"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          disabled={pending}
+                          onClick={(e) => { e.stopPropagation(); act("reject", p.id); }}
+                          className="tap rounded-md border border-line px-3 py-1 text-muted hover:text-text"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+                {readOnly && p.reviewed_by && (
+                  <div className="text-xs text-muted">{p.status} by {p.reviewed_by}{p.review_note ? ` · ${p.review_note}` : ""}</div>
+                )}
               </div>
-              {!readOnly && (
-                <div className="flex items-center gap-2 text-sm">
-                  {o?.state === "approved" && <span className="text-sdk-full">Approved</span>}
-                  {o?.state === "rejected" && <span className="text-muted">Rejected</span>}
-                  {o?.state === "error" && <span className="text-sdk-none">{o.message}</span>}
-                  {!o && (
-                    <>
-                      <button
-                        disabled={pending}
-                        onClick={(e) => { e.stopPropagation(); act("approve", p.id); }}
-                        className="tap rounded-md bg-sdk-full/15 border border-sdk-full/40 text-sdk-full px-3 py-1 hover:bg-sdk-full/25 approve-btn"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        disabled={pending}
-                        onClick={(e) => { e.stopPropagation(); act("reject", p.id); }}
-                        className="tap rounded-md border border-line px-3 py-1 text-muted hover:text-text"
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-              {readOnly && p.reviewed_by && (
-                <div className="text-xs text-muted">{p.status} by {p.reviewed_by}{p.review_note ? ` · ${p.review_note}` : ""}</div>
-              )}
-            </div>
 
-            <Diff p={p} />
+              <Diff p={p} />
 
-            {p.agent_notes && (
-              <p className="mt-3 text-sm">
-                <span className="text-muted">Why: </span>
-                {p.agent_notes}
-              </p>
-            )}
-            <Evidence p={p} />
+              {p.agent_notes && (
+                <p className="mt-3 text-sm">
+                  <span className="text-muted">Why: </span>
+                  {p.agent_notes}
+                </p>
+              )}
+              <Evidence p={p} />
+            </article>
           </li>
         );
       })}

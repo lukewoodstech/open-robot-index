@@ -28,9 +28,18 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // `next start` needs `npm run build` to have run first; CI builds in the step
   // before this one.
+  //
+  // `E2E_FIXTURES` turns on `/e2e/review-queue`, which mounts the review queue
+  // on four literal proposals. The real `/admin/review` needs a session and a
+  // service-role key, so without the harness nothing about the queue's
+  // keyboard model could be driven in a browser. The route 404s anywhere the
+  // variable is unset, production included. Locally, a server already running
+  // without it is reused, so that one spec will see a 404 — restart it with
+  // `E2E_FIXTURES=1 npm run start -- --port 3100`.
   webServer: {
     command: `npm run start -- --port ${PORT}`,
     url: baseURL,
+    env: { E2E_FIXTURES: "1" },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
