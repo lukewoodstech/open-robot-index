@@ -117,7 +117,7 @@ public table, keep every fact sourced and dated.
   so a bad slug never reaches it and argument order still collapses to one URL. Eleven
   specs: six on the pure resolution, five in a browser over the one-bad, both-bad,
   good-pair, bad-third and no-slug cases, with the canonical asserted in both argument
-  orders. Bordered and full-contrast like a stale fact; no new colour, no new dependency (#PRNUM).
+  orders. Bordered and full-contrast like a stale fact; no new colour, no new dependency (#17).
 - Real focus in the review queue: J/K used to repaint a border and nothing else —
   `document.activeElement` stayed on the body — so a keyboard or screen-reader user
   could move the cursor five cards down and still not know which proposal A would
