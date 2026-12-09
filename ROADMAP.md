@@ -51,20 +51,14 @@ public table, keep every fact sourced and dated.
    > A logo lifted from anywhere else would breach the images non-negotiable. Needs a
    > human: allowlist those domains for the routine, or drop in the logo files by hand
    > with their `logo_source`.
-4. **Say when a compare slug is unknown.** `/compare?a=nope&b=so-101` silently drops
-   the bad slug and falls through to "Pick at least two robots", which blames the
-   reader for a bad link. Name the slug that did not resolve and offer the picker.
-   Acceptance: an unknown slug renders a message naming it; a valid pair is
-   unaffected; the canonical still collapses argument order.
-
-5. **OG cards for company pages.** `/companies/[slug]` unfurls as the generic site card,
+4. **OG cards for company pages.** `/companies/[slug]` unfurls as the generic site card,
    so a link to a maker says nothing about what they sell. Draw a card in the same Geist
    on graphite: the company name, how many robots of theirs are in the index, their SDK
    mix in the three state colours, and the cheapest entry price across them. Acceptance:
    every company prerenders a 1200x630 PNG; a one-robot company and a many-robot company
    both render; the site default is unchanged.
 
-6. **An OG card for a comparison.** `/compare?a=&b=` is the page most likely to be pasted
+5. **An OG card for a comparison.** `/compare?a=&b=` is the page most likely to be pasted
    into a chat, and today it unfurls as the generic site card, so the link does not say
    which robots are being compared. Note before starting: a file-based `opengraph-image`
    is handed `params` only, never `searchParams`, so this needs a route handler that takes
@@ -73,7 +67,7 @@ public table, keep every fact sourced and dated.
    and entry price; no slugs or only bad slugs falls back to the site card; swapping
    argument order produces the same image URL, as the canonical already does.
 
-7. **Age the facts on company pages.** The freshness pass reached the index and the robot
+6. **Age the facts on company pages.** The freshness pass reached the index and the robot
    pages, but `/companies/[slug]` still lists its robots with a bare date, so a maker whose
    whole range is four months stale reads exactly like one checked last week. Carry the
    same `freshness()` age and stale mark onto each row there, and say in the page's
@@ -81,7 +75,7 @@ public table, keep every fact sourced and dated.
    its own `data-checked` and renders an age in words; a Playwright spec derives the
    expected stale marks from those dates rather than hard-coding a company.
 
-8. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
+7. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
    row expand, and the review-queue approve. Only the first exists. The markup already
    carries an `approve-btn` class with no rule behind it, and the decided card is given
    `opacity-60` under `transition-colors`, which does not animate opacity — so approving
@@ -91,7 +85,7 @@ public table, keep every fact sourced and dated.
    turns it off entirely; no new colour; a Playwright spec drives it on
    `/e2e/review-queue` and asserts both the transition and the reduced-motion case.
 
-9. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
+8. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
    route but is written for one: `/about`, `/compare` and `/news` all fail with "Could
    not load robots." and a raw `error.message`, which is a digest in production and so
    tells the reader nothing. An error state is supposed to say what to do next.
@@ -100,14 +94,30 @@ public table, keep every fact sourced and dated.
    and a `not-found` for a company or a digest week reads as its own thing rather than
    "No robot here."
 
-10. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
-    but `/compare` was only ever checked with two columns; with three it is a grid of
-    three data columns plus a label column on a 380px screen. Acceptance: no horizontal
-    page scroll at 380px with three robots, every value stays tied to its field name
-    when the columns stack, the SDK badges keep their meaning, and a Playwright spec
-    asserts it at 380px for both the two- and three-robot cases.
+9. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
+   but `/compare` was only ever checked with two columns; with three it is a grid of
+   three data columns plus a label column on a 380px screen. Acceptance: no horizontal
+   page scroll at 380px with three robots, every value stays tied to its field name
+   when the columns stack, the SDK badges keep their meaning, and a Playwright spec
+   asserts it at 380px for both the two- and three-robot cases.
 
 ## Done
+- A compare link that has gone stale now says so. `/compare?a=nope&b=so-101` used to
+  drop the unresolved slug, fall through to "Pick at least two robots" and so blame the
+  reader for a link they were handed; it now names the slug that answered to nothing,
+  gives the two reasons a compare link goes stale (a rename, or the robot dropped for
+  being over $25K) and offers the one next step that fits what survived — the picker
+  pre-filled with the robot that did resolve, the index when neither did, or the table
+  itself when a good pair came through with a bad third slug. Resolution moved to a pure
+  `src/lib/compare.ts`, which also fixes a latent crash: `?a=x&a=y` hands Next an array
+  for that slot, which the old code let through to `.find` and the new message would have
+  called `.trim()` on, so a slot now takes its first value and a comparison cannot grow a
+  fourth column. An echoed slug is capped at 48 characters, because the text comes from
+  the query string. The canonical is unchanged and still built from resolved robots only,
+  so a bad slug never reaches it and argument order still collapses to one URL. Eleven
+  specs: six on the pure resolution, five in a browser over the one-bad, both-bad,
+  good-pair, bad-third and no-slug cases, with the canonical asserted in both argument
+  orders. Bordered and full-contrast like a stale fact; no new colour, no new dependency (#PRNUM).
 - Real focus in the review queue: J/K used to repaint a border and nothing else —
   `document.activeElement` stayed on the body — so a keyboard or screen-reader user
   could move the cursor five cards down and still not know which proposal A would

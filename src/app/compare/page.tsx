@@ -2,24 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ConfidenceMark, SdkBadge } from "@/components/badges";
 import { RobotThumb } from "@/components/robot-thumb";
+import { echoSlug, resolvePicks } from "@/lib/compare";
 import { getRobots } from "@/lib/data";
 import { freshness, isoDate, num, todayIso, usd } from "@/lib/format";
 import { CONFIDENCE_LABELS, FORM_LABELS, LEROBOT_LABELS, entryTier, sdkTier, type RobotFull } from "@/lib/types";
 
 export const revalidate = 3600;
 
-/** The robots named by ?a=&b=&c=, in order, without repeats. */
-async function pickedRobots(sp: CompareParams): Promise<RobotFull[]> {
+/** The robots named by ?a=&b=&c=, and the slugs that named nothing. */
+async function picks(sp: CompareParams) {
   const { a, b, c } = await sp;
-  const all = await getRobots();
-  const slugs = [a, b, c].filter((s): s is string => Boolean(s));
-  return Array.from(new Set(slugs))
-    .map((s) => all.find((r) => r.slug === s))
-    .filter((r): r is RobotFull => Boolean(r));
+  return resolvePicks([a, b, c], await getRobots());
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: CompareParams }): Promise<Metadata> {
-  const robots = await pickedRobots(searchParams);
+  const { picked: robots } = await picks(searchParams);
   if (robots.length < 2) {
     return {
       title: "Compare",
@@ -42,12 +39,15 @@ export async function generateMetadata({ searchParams }: { searchParams: Compare
   };
 }
 
-type CompareParams = Promise<{ a?: string; b?: string; c?: string }>;
+type SlotValue = string | string[] | undefined;
+type CompareParams = Promise<{ a?: SlotValue; b?: SlotValue; c?: SlotValue }>;
 
 export default async function ComparePage({ searchParams }: { searchParams: CompareParams }) {
-  const { a, b, c } = await searchParams;
   const all = await getRobots();
-  const picked = await pickedRobots(searchParams);
+  const { picked, unknown } = await picks(searchParams);
+  // The picker's current value per slot, so a slot whose slug did not resolve
+  // falls back to "—" rather than showing a selection the table does not have.
+  const current = picked.map((r) => r.slug);
 
   return (
     <div>
@@ -58,7 +58,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Comp
         {(["a", "b", "c"] as const).map((k, i) => (
           <label key={k} className="block w-full sm:w-auto">
             <span className="text-muted">Robot {i + 1}{i === 2 ? " (optional)" : ""}</span>
-            <select name={k} defaultValue={[a, b, c][i] ?? ""} className="tap mt-1 block w-full rounded-md border border-line-control bg-panel px-2 py-1.5 sm:w-auto sm:min-w-[200px]">
+            <select name={k} defaultValue={current[i] ?? ""} className="tap mt-1 block w-full rounded-md border border-line-control bg-panel px-2 py-1.5 sm:w-auto sm:min-w-[200px]">
               <option value="">—</option>
               {all.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}
             </select>
@@ -67,8 +67,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Comp
         <button className="tap rounded-md bg-accent px-3 py-1.5 font-medium text-bg">Compare</button>
       </form>
 
+      {unknown.length > 0 && <UnknownSlugs unknown={unknown} picked={picked} />}
+
       {picked.length < 2 ? (
-        <p className="mt-10 text-sm text-muted">Pick at least two robots.</p>
+        unknown.length === 0 && <p className="mt-10 text-sm text-muted">Pick at least two robots.</p>
       ) : (
         <div className="mt-8 overflow-x-auto">
           <table className="w-full text-sm border-collapse min-w-[640px]">
@@ -115,6 +117,48 @@ export default async function ComparePage({ searchParams }: { searchParams: Comp
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * What to say when a slug in the link named nothing.
+ *
+ * Dropping it silently and falling through to "Pick at least two robots" reads
+ * as the reader's mistake when it is the link's, so the slug is named, the two
+ * reasons a compare link goes stale are given, and the one next step depends on
+ * how much of the link survived. Bordered and full-contrast, like a stale fact
+ * on the index: colour on this site only ever means SDK state.
+ */
+function UnknownSlugs({ unknown, picked }: { unknown: string[]; picked: RobotFull[] }) {
+  return (
+    <p
+      className="mt-6 max-w-[70ch] rounded-md border border-muted bg-panel px-4 py-3 text-sm"
+      data-unknown-count={unknown.length}
+    >
+      Nothing in the index has the {unknown.length === 1 ? "slug" : "slugs"}{" "}
+      {unknown.map((slug, i) => (
+        <span key={slug}>
+          {i > 0 && (i === unknown.length - 1 ? " or " : ", ")}
+          <span className="break-all" data-unknown-slug={slug}>
+            &ldquo;{echoSlug(slug)}&rdquo;
+          </span>
+        </span>
+      ))}
+      . The link may be out of date, or the robot may have been dropped for being over $25K.{" "}
+      {picked.length >= 2 ? (
+        <>The other two are compared below; pick a replacement above to add a third.</>
+      ) : picked.length === 1 ? (
+        <>{picked[0].name} is kept in the picker above — pick one more to compare it.</>
+      ) : (
+        <>
+          Pick two robots above, or{" "}
+          <Link href="/" className="text-accent hover:underline">
+            browse the index
+          </Link>
+          .
+        </>
+      )}
+    </p>
   );
 }
 
