@@ -110,7 +110,7 @@ public table, keep every fact sourced and dated.
   ask for the image before the page 404s. Four Playwright specs, none naming a company:
   the slugs come off the sitemap, the robot counts are read from the pages themselves, and
   all 22 cards are asserted to be 1200x630 PNGs from their IHDR bytes, with the one-robot
-  and many-robot cases picked by count and the site default held unchanged (#PRNUM).
+  and many-robot cases picked by count and the site default held unchanged (#18).
 - A compare link that has gone stale now says so. `/compare?a=nope&b=so-101` used to
   drop the unresolved slug, fall through to "Pick at least two robots" and so blame the
   reader for a link they were handed; it now names the slug that answered to nothing,
