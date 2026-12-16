@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SdkBadge } from "@/components/badges";
 import { RobotThumb } from "@/components/robot-thumb";
+import { companySummary, robotCountLabel, sdkMixLabel } from "@/lib/company";
 import { getNews, getRobots } from "@/lib/data";
 import { isoDate, usd } from "@/lib/format";
 import { FORM_LABELS, entryTier } from "@/lib/types";
@@ -16,21 +17,33 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const robots = (await getRobots()).filter((r) => r.company.slug === slug);
-  if (!robots.length) return { title: "Not found" };
+  const summary = companySummary(await getRobots(), slug);
+  if (!summary) return { title: "Not found" };
+  const { company, robots, mix, cheapest } = summary;
+
+  // Without its own openGraph block the page would inherit the site-wide one,
+  // so every maker would unfurl under the site title beside its own card.
+  const count = robotCountLabel(robots.length);
+  const title = `${company.name} · ${count}`;
+  const description = `${count} by ${company.name}${
+    cheapest != null ? `, from ${usd(cheapest)}` : ""
+  }. SDK access: ${sdkMixLabel(mix)}. ${company.description ?? "Every fact sourced and dated."}`;
+
   return {
-    title: robots[0].company.name,
-    description: robots[0].company.description ?? undefined,
+    title: company.name,
+    description,
     alternates: { canonical: `/companies/${slug}` },
+    openGraph: { type: "profile", title, description, url: `/companies/${slug}` },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
 export default async function CompanyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [all, news] = await Promise.all([getRobots(), getNews()]);
-  const robots = all.filter((r) => r.company.slug === slug);
-  if (!robots.length) notFound();
-  const company = robots[0].company;
+  const summary = companySummary(all, slug);
+  if (!summary) notFound();
+  const { company, robots } = summary;
   const related = news.filter((n) => n.company_ids.includes(company.id) || n.robot_ids.some((id) => robots.some((r) => r.id === id)));
 
   return (
