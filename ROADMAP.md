@@ -132,7 +132,7 @@ public table, keep every fact sourced and dated.
   and the route redirects there when the URL is pasted on its own. Five Playwright specs,
   none naming a robot: the slugs come off the sitemap and the names off the compare
   picker, and the cards are checked as 1200x630 PNGs that differ from the site card, from
-  each other, and not from themselves when the arguments are swapped (#PRNUM).
+  each other, and not from themselves when the arguments are swapped (#19).
 - Maker pages unfurl as themselves. `/companies/[slug]` was pasted into a chat as the
   generic site card, so a link to a maker said nothing about what they sell; each one now
   draws its own in the same Geist on graphite — the name, how many of its robots are in
