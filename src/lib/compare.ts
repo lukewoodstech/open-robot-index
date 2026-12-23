@@ -57,3 +57,37 @@ export function resolvePicks(
 export function echoSlug(slug: string): string {
   return slug.length > SLUG_ECHO_LIMIT ? `${slug.slice(0, SLUG_ECHO_LIMIT)}…` : slug;
 }
+
+/**
+ * The three slots a compare link can fill, in order.
+ *
+ * Both the page's canonical and its Open Graph card URL are built from this, so
+ * a fourth slot can never appear in one and not the other.
+ */
+export const COMPARE_SLOTS = ["a", "b", "c"] as const;
+
+/**
+ * The query string that names a set of robots, slugs sorted.
+ *
+ * The same robots in a different order are the same comparison, so `?a=x&b=y`
+ * and `?a=y&b=x` have to resolve to one URL — otherwise two people pasting the
+ * same pair get two canonicals and two cards. Used for the canonical and for
+ * the card URL, which is why it lives here rather than inline in the page.
+ */
+export function canonicalCompareQuery(slugs: string[]): string {
+  return [...slugs]
+    .sort()
+    .slice(0, COMPARE_SLOTS.length)
+    .map((slug, i) => `${COMPARE_SLOTS[i]}=${encodeURIComponent(slug)}`)
+    .join("&");
+}
+
+/** Where the card for a comparison is drawn. Absolute-from-root; metadataBase makes it absolute. */
+export function compareCardPath(slugs: string[]): string {
+  return `/compare/og?${canonicalCompareQuery(slugs)}`;
+}
+
+/** "SO-101 vs Koch v1.1" — the headline on the card and the title of the page. */
+export function compareTitle(names: string[]): string {
+  return names.join(" vs ");
+}

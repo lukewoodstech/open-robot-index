@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/opengraph-image": ["./src/lib/og-fonts/*.ttf"],
     "/robots/[slug]/opengraph-image": ["./src/lib/og-fonts/*.ttf"],
+    // The compare card takes its robots from the query, so it can never be
+    // prerendered: every request renders, and every render needs the font.
+    "/compare/og": ["./src/lib/og-fonts/*.ttf"],
   },
 };
 

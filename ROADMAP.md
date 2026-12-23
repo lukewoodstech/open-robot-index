@@ -51,16 +51,7 @@ public table, keep every fact sourced and dated.
    > A logo lifted from anywhere else would breach the images non-negotiable. Needs a
    > human: allowlist those domains for the routine, or drop in the logo files by hand
    > with their `logo_source`.
-4. **An OG card for a comparison.** `/compare?a=&b=` is the page most likely to be pasted
-   into a chat, and today it unfurls as the generic site card, so the link does not say
-   which robots are being compared. Note before starting: a file-based `opengraph-image`
-   is handed `params` only, never `searchParams`, so this needs a route handler that takes
-   the slugs in its own path or query and `openGraph.images` set from `generateMetadata`.
-   Acceptance: two and three robots each render a card naming them with their SDK state
-   and entry price; no slugs or only bad slugs falls back to the site card; swapping
-   argument order produces the same image URL, as the canonical already does.
-
-5. **Age the facts on company pages.** The freshness pass reached the index and the robot
+4. **Age the facts on company pages.** The freshness pass reached the index and the robot
    pages, but `/companies/[slug]` still lists its robots with a bare date, so a maker whose
    whole range is four months stale reads exactly like one checked last week. Carry the
    same `freshness()` age and stale mark onto each row there, and say in the page's
@@ -68,7 +59,7 @@ public table, keep every fact sourced and dated.
    its own `data-checked` and renders an age in words; a Playwright spec derives the
    expected stale marks from those dates rather than hard-coding a company.
 
-6. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
+5. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
    row expand, and the review-queue approve. Only the first exists. The markup already
    carries an `approve-btn` class with no rule behind it, and the decided card is given
    `opacity-60` under `transition-colors`, which does not animate opacity — so approving
@@ -78,7 +69,7 @@ public table, keep every fact sourced and dated.
    turns it off entirely; no new colour; a Playwright spec drives it on
    `/e2e/review-queue` and asserts both the transition and the reduced-motion case.
 
-7. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
+6. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
    route but is written for one: `/about`, `/compare` and `/news` all fail with "Could
    not load robots." and a raw `error.message`, which is a digest in production and so
    tells the reader nothing. An error state is supposed to say what to do next.
@@ -87,14 +78,61 @@ public table, keep every fact sourced and dated.
    and a `not-found` for a company or a digest week reads as its own thing rather than
    "No robot here."
 
-8. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
+7. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
    but `/compare` was only ever checked with two columns; with three it is a grid of
    three data columns plus a label column on a 380px screen. Acceptance: no horizontal
    page scroll at 380px with three robots, every value stays tied to its field name
    when the columns stack, the SDK badges keep their meaning, and a Playwright spec
    asserts it at 380px for both the two- and three-robot cases.
 
+
+8. **The X card disagrees with the Open Graph one.** `/digest/[week]` overrides
+   `openGraph.title` and `description` but leaves `twitter` alone, so the root layout's
+   site-wide "Open Robot Index" is what X shows while every other client shows the week.
+   The robot, maker and compare pages each set both; the digest is the one that drifted,
+   which is exactly the kind of drift a test catches and a reader never reports.
+   Acceptance: no page states an `openGraph.title` without a matching `twitter.title` and
+   description; a Playwright spec walks every URL in the sitemap and asserts `og:title`
+   and `twitter:title` agree, so the next page to set one and not the other fails CI.
+
+9. **The compare table cites nothing.** Every fact on this site has a source URL and a
+   date shown beside it — except on `/compare`, which is where two prices are put next to
+   each other and a reader is most likely to act on one. The table carries "Last checked"
+   but no source links at all, and it drops the `price_note` and `currency_note` the
+   robot page shows under each tier, so "$1,629.09" loses "ex-VAT, ROBOTIS US store".
+   Acceptance: each column lists its robot's sources with retrieval dates, the entry
+   price carries its own note where the tier has one, and a Playwright spec asserts a
+   source link per column and that a tier with a `currency_note` renders it.
+
+10. **A robot page offers a comparison worth making.** The Compare link on a robot page
+    fills one slot and leaves the reader to know the name of the second robot, so the
+    page most able to suggest a rival suggests none. Acceptance: every robot page offers
+    at least two ready-made comparisons — the nearest entry price in the same form, then
+    the nearest price overall — each a working two-robot `/compare` link in the canonical
+    slug order; no robot is offered against itself; a form holding one robot still gets
+    two suggestions; a Playwright spec derives the expected pairs from the index's own
+    prices rather than naming a robot.
 ## Done
+- A comparison now unfurls as itself. `/compare?a=&b=` is the link on this site most
+  likely to be pasted into a chat and it arrived as the generic site card, so the paste
+  said nothing about what was being compared. Each comparison now draws its own: the
+  names as the headline, then one column per robot carrying its SDK state, who makes it,
+  the entry tier and what that tier costs. A file-based `opengraph-image` could never do
+  this — Next hands those `params` only, never `searchParams` — so the card is a route
+  handler at `/compare/og` named by `openGraph.images`, taking its slugs in the same
+  sorted order the canonical already uses, so swapping the arguments of a comparison is
+  one image and not two. The columns stretch to the tallest and the prices sit at the
+  bottom of each, because a name that wraps onto a second line must not knock its own
+  price out of line with the ones beside it; scanning across is the whole point. The only
+  colour is the SDK state, on the dot, the label and the column's edge. The line under
+  each price says what the entry price actually buys: a quote-only SDK tier reads "SDK on
+  Go2 EDU · quote only" rather than letting a $1,600 unit you cannot program look
+  included. Dates are a range, oldest to newest, so a stale half of a pair is visible.
+  Nothing to compare — no slugs, bad slugs, or one good slug — keeps the site's own card,
+  and the route redirects there when the URL is pasted on its own. Five Playwright specs,
+  none naming a robot: the slugs come off the sitemap and the names off the compare
+  picker, and the cards are checked as 1200x630 PNGs that differ from the site card, from
+  each other, and not from themselves when the arguments are swapped (#PRNUM).
 - Maker pages unfurl as themselves. `/companies/[slug]` was pasted into a chat as the
   generic site card, so a link to a maker said nothing about what they sell; each one now
   draws its own in the same Geist on graphite — the name, how many of its robots are in
