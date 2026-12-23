@@ -113,6 +113,27 @@ async function fetchRemote(url: string): Promise<Buffer | null> {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * Keep a compare card's headline — "A vs B vs C" — inside two lines.
+ *
+ * Three long names run to about 80 characters, which is why this bottoms out
+ * well below `nameSize`: the card has one line of width, not a column of it.
+ */
+export function compareHeadlineSize(headline: string): number {
+  if (headline.length > 62) return 34;
+  if (headline.length > 44) return 42;
+  if (headline.length > 28) return 52;
+  return 62;
+}
+
+/** A robot's name inside one column of a compare card, which is narrower again. */
+export function columnNameSize(longest: number, columns: number): number {
+  const wide = columns < 3;
+  if (longest > 22) return wide ? 28 : 23;
+  if (longest > 15) return wide ? 32 : 26;
+  return wide ? 36 : 30;
+}
+
 /** Keep a long robot name on two lines at most without clipping it. */
 export function nameSize(name: string): number {
   if (name.length > 34) return 40;

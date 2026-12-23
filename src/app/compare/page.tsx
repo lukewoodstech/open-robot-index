@@ -2,9 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ConfidenceMark, SdkBadge } from "@/components/badges";
 import { RobotThumb } from "@/components/robot-thumb";
-import { echoSlug, resolvePicks } from "@/lib/compare";
+import {
+  canonicalCompareQuery,
+  compareCardPath,
+  compareTitle,
+  echoSlug,
+  resolvePicks,
+} from "@/lib/compare";
 import { getRobots } from "@/lib/data";
 import { freshness, isoDate, num, todayIso, usd } from "@/lib/format";
+import { OG_SIZE } from "@/lib/og";
 import { CONFIDENCE_LABELS, FORM_LABELS, LEROBOT_LABELS, entryTier, sdkTier, type RobotFull } from "@/lib/types";
 
 export const revalidate = 3600;
@@ -17,6 +24,8 @@ async function picks(sp: CompareParams) {
 
 export async function generateMetadata({ searchParams }: { searchParams: CompareParams }): Promise<Metadata> {
   const { picked: robots } = await picks(searchParams);
+  // Nothing resolved to a comparison, so there is nothing to name: the picker
+  // keeps the site-wide title and unfurls as the site's own card.
   if (robots.length < 2) {
     return {
       title: "Compare",
@@ -25,17 +34,30 @@ export async function generateMetadata({ searchParams }: { searchParams: Compare
     };
   }
   // The same robots in a different order are the same comparison, so the slugs
-  // are sorted before they go into the canonical.
-  const query = [...robots]
-    .map((r) => r.slug)
-    .sort()
-    .map((slug, i) => `${"abc"[i]}=${encodeURIComponent(slug)}`)
-    .join("&");
-  const title = robots.map((r) => r.name).join(" vs ");
+  // are sorted before they go into the canonical — and into the card's URL, so
+  // a swapped link is one image rather than two.
+  const slugs = robots.map((r) => r.slug);
+  const query = canonicalCompareQuery(slugs);
+  const title = compareTitle(robots.map((r) => r.name));
+  const description = `${title} compared on SDK access, what the SDK tier costs, open hardware, LeRobot support and availability. Every fact sourced and dated.`;
+  const images = [
+    {
+      url: compareCardPath(slugs),
+      width: OG_SIZE.width,
+      height: OG_SIZE.height,
+      alt: `${title}: each robot's SDK access state and entry price, side by side.`,
+    },
+  ];
   return {
     title,
-    description: `${title} compared on SDK access, what the SDK tier costs, open hardware, LeRobot support and availability. Every fact sourced and dated.`,
+    description,
     alternates: { canonical: `/compare?${query}` },
+    // `searchParams` never reaches a file-based opengraph-image, so the card is
+    // a route handler of its own and is named here. Without this the comparison
+    // unfurls as the generic site card and the link says nothing about what is
+    // being compared.
+    openGraph: { type: "website", title, description, url: `/compare?${query}`, images },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 }
 
