@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SdkBadge } from "@/components/badges";
+import { FreshnessMark, SdkBadge } from "@/components/badges";
 import { RobotThumb } from "@/components/robot-thumb";
-import { companySummary, robotCountLabel, sdkMixLabel } from "@/lib/company";
+import { companySummary, dueCount, robotCountLabel, sdkMixLabel } from "@/lib/company";
 import { getNews, getRobots } from "@/lib/data";
-import { isoDate, usd } from "@/lib/format";
+import { STALE_AFTER_DAYS, freshness, isoDate, todayIso, usd } from "@/lib/format";
 import { FORM_LABELS, entryTier } from "@/lib/types";
 
 export const revalidate = 3600;
@@ -43,7 +43,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const [all, news] = await Promise.all([getRobots(), getNews()]);
   const summary = companySummary(all, slug);
   if (!summary) notFound();
-  const { company, robots } = summary;
+  const { company, robots, oldest, newest } = summary;
+  // Computed once on the server, so every age on the page — the rows and the
+  // count above them — is measured from the same day.
+  const today = todayIso();
+  const due = dueCount(robots, today);
   const related = news.filter((n) => n.company_ids.includes(company.id) || n.robot_ids.some((id) => robots.some((r) => r.id === id)));
 
   return (
@@ -62,9 +66,29 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
       {company.description && <p className="mt-4 max-w-[70ch]">{company.description}</p>}
 
       <h2 className="mt-10 text-lg font-semibold tracking-tight">Robots in the index</h2>
+      {/* A maker whose whole range is four months stale used to read exactly
+          like one checked last week. This says how old the range is, and how
+          much of it is overdue, before the reader scans a single card. */}
+      <p className="mt-2 text-xs text-muted">
+        {robotCountLabel(robots.length)}.{" "}
+        {oldest === newest ? (
+          <>Every one checked {freshness(newest, today).age}, on {isoDate(newest)}.</>
+        ) : (
+          <>
+            Newest check {freshness(newest, today).age} ({isoDate(newest)}), oldest{" "}
+            {freshness(oldest, today).age} ({isoDate(oldest)}).
+          </>
+        )}
+      </p>
+      {due > 0 && (
+        <p className="mt-1 text-xs">
+          Due a re-check: {due} of {robots.length}{" "}
+          {due === 1 ? "robot has" : "robots have"} gone more than {STALE_AFTER_DAYS} days without one.
+        </p>
+      )}
       <ul className="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-3">
         {robots.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} data-robot-card data-checked={r.last_checked} data-stale={freshness(r.last_checked, today).stale}>
             <Link href={`/robots/${r.slug}`} className="block rounded-lg border border-line bg-panel hover:border-muted overflow-hidden">
               <RobotThumb r={r} size={0} className="!w-full aspect-[4/3] rounded-none border-0" sizes="(min-width: 1024px) 25vw, 50vw" />
               <div className="p-3">
@@ -73,6 +97,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                 <div className="mt-1 flex items-center justify-between gap-2 text-sm">
                   <SdkBadge value={r.sdk_access} />
                   <span className="tabular-nums">{usd(entryTier(r)?.price_usd)}</span>
+                </div>
+                <div className="mt-1.5">
+                  <FreshnessMark checked={r.last_checked} today={today} prefix="checked " />
                 </div>
               </div>
             </Link>

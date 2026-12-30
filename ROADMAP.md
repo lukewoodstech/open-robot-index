@@ -51,15 +51,7 @@ public table, keep every fact sourced and dated.
    > A logo lifted from anywhere else would breach the images non-negotiable. Needs a
    > human: allowlist those domains for the routine, or drop in the logo files by hand
    > with their `logo_source`.
-4. **Age the facts on company pages.** The freshness pass reached the index and the robot
-   pages, but `/companies/[slug]` still lists its robots with a bare date, so a maker whose
-   whole range is four months stale reads exactly like one checked last week. Carry the
-   same `freshness()` age and stale mark onto each row there, and say in the page's
-   summary line how many of that company's robots are due. Acceptance: every row exposes
-   its own `data-checked` and renders an age in words; a Playwright spec derives the
-   expected stale marks from those dates rather than hard-coding a company.
-
-5. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
+4. **The approve moment.** CLAUDE.md allows the site exactly two animations: the index
    row expand, and the review-queue approve. Only the first exists. The markup already
    carries an `approve-btn` class with no rule behind it, and the decided card is given
    `opacity-60` under `transition-colors`, which does not animate opacity — so approving
@@ -69,7 +61,7 @@ public table, keep every fact sourced and dated.
    turns it off entirely; no new colour; a Playwright spec drives it on
    `/e2e/review-queue` and asserts both the transition and the reduced-motion case.
 
-6. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
+5. **Error states that name what failed.** `src/app/error.tsx` is the boundary for every
    route but is written for one: `/about`, `/compare` and `/news` all fail with "Could
    not load robots." and a raw `error.message`, which is a digest in production and so
    tells the reader nothing. An error state is supposed to say what to do next.
@@ -78,7 +70,7 @@ public table, keep every fact sourced and dated.
    and a `not-found` for a company or a digest week reads as its own thing rather than
    "No robot here."
 
-7. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
+6. **Three-robot compare at 380px.** The mobile pass stacked the robot page's tier table
    but `/compare` was only ever checked with two columns; with three it is a grid of
    three data columns plus a label column on a 380px screen. Acceptance: no horizontal
    page scroll at 380px with three robots, every value stays tied to its field name
@@ -86,7 +78,7 @@ public table, keep every fact sourced and dated.
    asserts it at 380px for both the two- and three-robot cases.
 
 
-8. **The X card disagrees with the Open Graph one.** `/digest/[week]` overrides
+7. **The X card disagrees with the Open Graph one.** `/digest/[week]` overrides
    `openGraph.title` and `description` but leaves `twitter` alone, so the root layout's
    site-wide "Open Robot Index" is what X shows while every other client shows the week.
    The robot, maker and compare pages each set both; the digest is the one that drifted,
@@ -95,7 +87,7 @@ public table, keep every fact sourced and dated.
    description; a Playwright spec walks every URL in the sitemap and asserts `og:title`
    and `twitter:title` agree, so the next page to set one and not the other fails CI.
 
-9. **The compare table cites nothing.** Every fact on this site has a source URL and a
+8. **The compare table cites nothing.** Every fact on this site has a source URL and a
    date shown beside it — except on `/compare`, which is where two prices are put next to
    each other and a reader is most likely to act on one. The table carries "Last checked"
    but no source links at all, and it drops the `price_note` and `currency_note` the
@@ -104,7 +96,7 @@ public table, keep every fact sourced and dated.
    price carries its own note where the tier has one, and a Playwright spec asserts a
    source link per column and that a tier with a `currency_note` renders it.
 
-10. **A robot page offers a comparison worth making.** The Compare link on a robot page
+9. **A robot page offers a comparison worth making.** The Compare link on a robot page
     fills one slot and leaves the reader to know the name of the second robot, so the
     page most able to suggest a rival suggests none. Acceptance: every robot page offers
     at least two ready-made comparisons — the nearest entry price in the same form, then
@@ -113,6 +105,23 @@ public table, keep every fact sourced and dated.
     two suggestions; a Playwright spec derives the expected pairs from the index's own
     prices rather than naming a robot.
 ## Done
+- A maker's range now shows its age. `/companies/[slug]` listed its robots with no age at
+  all, so a maker whose whole range was checked four months ago read exactly like one
+  checked last week — the one page where a buyer sizes up a whole catalogue was the one
+  page that let its facts sit there quietly. Each card now carries the same
+  `FreshnessMark` the index uses, in the same words ("checked 4 months ago"), and past the
+  60-day window it becomes the same bordered, hollow-dotted mark rather than a new colour,
+  because colour on this site still only ever means SDK state. Above the cards the range is
+  stated once — newest check and oldest, or a single date when a maker's robots were all
+  checked the same day, which is what a one-robot maker always reads as — and when
+  anything is overdue a second line says how much: "Due a re-check: 2 of 2 robots have gone
+  more than 60 days without one", the same sentence the index uses for the whole table, so
+  the site has one vocabulary for staleness and not three. The count comes from `dueCount`
+  in `src/lib/company.ts` beside the rest of the maker derivation, and takes the server's
+  `today` rather than reading a clock, so the ages in the markup and the count above them
+  are measured from the same day. Every card exposes its own `data-checked` and
+  `data-stale`; two Playwright specs walk every maker off the sitemap and derive the
+  expected marks from those dates, naming no company and no date (#20).
 - A comparison now unfurls as itself. `/compare?a=&b=` is the link on this site most
   likely to be pasted into a chat and it arrived as the generic site card, so the paste
   said nothing about what was being compared. Each comparison now draws its own: the

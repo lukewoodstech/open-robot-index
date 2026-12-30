@@ -6,6 +6,7 @@
  * read the same derivation from here rather than each recomputing it and
  * drifting apart.
  */
+import { freshness } from "@/lib/format";
 import { SDK_LABELS, entryTier, type Company, type RobotFull, type SdkAccess } from "@/lib/types";
 
 /** full / gated / none, in that order, everywhere the mix is shown. */
@@ -51,6 +52,17 @@ export function companySummary(all: RobotFull[], slug: string): CompanySummary |
     oldest: checked[0],
     newest: checked[checked.length - 1],
   };
+}
+
+/**
+ * How many of a maker's robots are past the re-check window.
+ *
+ * Takes `today` rather than reading a clock, for the same reason the index
+ * does: the page is prerendered, and a count derived from the browser's clock
+ * would not match the ages rendered beside it.
+ */
+export function dueCount(robots: RobotFull[], today: string): number {
+  return robots.filter((r) => freshness(r.last_checked, today).stale).length;
 }
 
 /** "1 robot in the index" / "12 robots in the index". */
