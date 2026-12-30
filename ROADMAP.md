@@ -121,7 +121,7 @@ public table, keep every fact sourced and dated.
   `today` rather than reading a clock, so the ages in the markup and the count above them
   are measured from the same day. Every card exposes its own `data-checked` and
   `data-stale`; two Playwright specs walk every maker off the sitemap and derive the
-  expected marks from those dates, naming no company and no date (#PRNUM).
+  expected marks from those dates, naming no company and no date (#20).
 - A comparison now unfurls as itself. `/compare?a=&b=` is the link on this site most
   likely to be pasted into a chat and it arrived as the generic site card, so the paste
   said nothing about what was being compared. Each comparison now draws its own: the
